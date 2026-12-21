@@ -12,7 +12,7 @@ import { DarkGardenFlames } from "./garden/dark-garden-flames"
 import { DARK_FLOWER_FILTER, DARK_GARDEN_TINT, DARK_TRANSITION_MS } from "@/lib/garden/dark-garden"
 import {
   clearGardenData,
-  getRomeDateKey,
+  getGardenDateKey,
   loadPickedTotals,
   savePickedTotals,
   type PickedTotals,
@@ -261,8 +261,8 @@ export function CommunityGarden({ isVisible, onConnectionChange, onHide, onFlowe
   // Totals survive an overlay refresh for the rest of the Rome day. Hydrated after
   // mount (not in the useState initializer) so server and client render the same
   // markup, matching the pattern in lib/use-persistent-settings.ts.
-  const pickedTotalsHydratedRef = useRef(false)
-  const romeDateKeyRef = useRef(getRomeDateKey())
+  const [pickedTotalsHydrated, setPickedTotalsHydrated] = useState(false)
+  const romeDateKeyRef = useRef(getGardenDateKey())
   const [gardenSaturation, setGardenSaturation] = useState(100) // Start at 100% saturation
   const [showFlowerCelebration, setShowFlowerCelebration] = useState(false) // Add flower celebration tracking state
   const [celebrationUsername, setCelebrationUsername] = useState("") // Add flower celebration tracking state
@@ -285,21 +285,20 @@ export function CommunityGarden({ isVisible, onConnectionChange, onHide, onFlowe
       // overwriting, so a pick that lands before hydration is not lost.
       setUserPickedTotals((prev) => ({ ...stored, ...prev }))
     }
-    pickedTotalsHydratedRef.current = true
+    setPickedTotalsHydrated(true)
   }, [])
 
   // Persist on every change, but never before hydration or we would immediately
   // overwrite the stored totals with the empty initial state.
   useEffect(() => {
-    if (!pickedTotalsHydratedRef.current) return
+    if (!pickedTotalsHydrated) return
     savePickedTotals(userPickedTotals, romeDateKeyRef.current)
-  }, [userPickedTotals])
+  }, [userPickedTotals, pickedTotalsHydrated])
 
-  // Roll over at Rome midnight so a stream running past midnight starts a fresh day
-  // instead of holding yesterday's totals until the next refresh.
+  // Use the same 04:00 Rome boundary whether OBS stays open or reloads.
   useEffect(() => {
     const interval = setInterval(() => {
-      const currentKey = getRomeDateKey()
+      const currentKey = getGardenDateKey()
       if (currentKey === romeDateKeyRef.current) return
       romeDateKeyRef.current = currentKey
       setUserPickedTotals({})

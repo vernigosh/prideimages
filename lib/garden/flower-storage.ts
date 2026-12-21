@@ -11,12 +11,17 @@
 // flowers that silently matured while the overlay was closed would hand out a pile
 // of instantly-pickable flowers after every refresh.
 //
-// Mirrors lib/viewer-tasks/task-storage.ts, and shares its Rome date helper so both
-// systems roll over at exactly the same moment.
+// The garden day runs from 04:00 to 03:59 in Rome, independently of viewer tasks.
+const romeClock = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", hourCycle: "h23",
+})
 
-import { getRomeDateKey } from "@/lib/viewer-tasks/task-storage"
-
-export { getRomeDateKey }
+export function getGardenDateKey(now = new Date()): string {
+  const parts = Object.fromEntries(romeClock.formatToParts(now).map(({ type, value }) => [type, Number(value)]))
+  // Subtract a calendar day, not four elapsed hours: DST changes before 04:00.
+  return new Date(Date.UTC(parts.year, parts.month - 1, parts.day - Number(parts.hour < 4))).toISOString().slice(0, 10)
+}
 
 export const GARDEN_STORAGE_KEY = "verniGardenPickedTotalsVersion1"
 export const GARDEN_STORAGE_VERSION = 1
@@ -35,7 +40,7 @@ function emptyData(dateKey: string): PersistedGardenData {
 
 /** Reads persisted totals, discarding them when the Rome date has rolled over or the
  *  payload is malformed. Guarded for SSR and for OBS profiles with storage denied. */
-export function loadGardenData(dateKey = getRomeDateKey()): PersistedGardenData {
+export function loadGardenData(dateKey = getGardenDateKey()): PersistedGardenData {
   if (typeof window === "undefined") return emptyData(dateKey)
 
   try {
@@ -66,11 +71,11 @@ export function loadGardenData(dateKey = getRomeDateKey()): PersistedGardenData 
   }
 }
 
-export function loadPickedTotals(dateKey = getRomeDateKey()): PickedTotals {
+export function loadPickedTotals(dateKey = getGardenDateKey()): PickedTotals {
   return loadGardenData(dateKey).pickedTotals
 }
 
-export function savePickedTotals(pickedTotals: PickedTotals, dateKey = getRomeDateKey()): void {
+export function savePickedTotals(pickedTotals: PickedTotals, dateKey = getGardenDateKey()): void {
   if (typeof window === "undefined") return
   try {
     const payload: PersistedGardenData = {
